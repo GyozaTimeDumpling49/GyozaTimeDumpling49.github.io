@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Lake Nona Tesla read-only test</title><style>body{font:17px system-ui;max-width:38rem;margin:2rem auto;padding:0 1rem;line-height:1.55}input,button{box-sizing:border-box;font:inherit;width:100%;padding:.7rem;margin:.4rem 0}button{cursor:pointer}textarea{width:100%;box-sizing:border-box;overflow-wrap:anywhere}a{color:inherit}</style></head>
+<body><h1>Tesla charger authorization</h1><p>One-time read-only test for nearby chargers. No vehicle commands or long-term access requested.</p><section id="start"><label for="cid">Tesla application Client ID (not the secret)</label><input id="cid" autocomplete="off" spellcheck="false"><button id="authorize">Continue to Tesla</button></section><section id="result" hidden><p id="message"></p><textarea id="code" hidden readonly rows="4"></textarea><button id="copy" hidden>Copy one-time code</button><p id="next" hidden>Save the code in your private tracker as the GitHub Actions secret <strong>TESLA_AUTH_CODE</strong>, then immediately run the Tesla charger test. Never share the code in chat.</p></section>
+<script>
+const callback=location.origin+"/tesla-auth.html";
+const el=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+function finish(message){el("start").hidden=true;el("result").hidden=false;el("message").textContent=message;}
+if(params.has("code")||params.has("error")){
+ const state=sessionStorage.getItem("tesla-oauth-state");
+ sessionStorage.removeItem("tesla-oauth-state");
+ history.replaceState(null,"",location.pathname);
+ if(!state||params.get("state")!==state){finish("Authorization state could not be verified. Reload this page and start again in the same browser tab.");}
+ else if(params.has("error")||!params.get("code")){finish("Tesla authorization was not completed. Reload to retry.");}
+ else {finish("Authorization received. Copy the one-time code immediately.");el("code").value=params.get("code");el("code").hidden=false;el("copy").hidden=false;el("next").hidden=false;el("copy").onclick=async()=>{try{await navigator.clipboard.writeText(el("code").value);el("copy").textContent="Copied";}catch{el("code").select();}};}
+}
+el("authorize").onclick=()=>{const cid=el("cid").value.trim();if(!cid){alert("Enter your application Client ID.");return;}const state=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("");sessionStorage.setItem("tesla-oauth-state",state);const p=new URLSearchParams({client_id:cid,redirect_uri:callback,response_type:"code",scope:"openid vehicle_device_data",state,locale:"en-US",prompt_missing_scopes:"true",require_requested_scopes:"true",show_keypair_step:"false"});location.assign("https://auth.tesla.com/oauth2/v3/authorize?"+p.toString());};
+</script></body></html>
